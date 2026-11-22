@@ -125,6 +125,11 @@
   flex-shrink: 0;
 }
 
+.header-split-btn .split-icon-box,
+.header-split-btn .split-icon-divider {
+  transition: fill var(--transition-fast), stroke var(--transition-fast);
+}
+
 .header-split-btn:hover {
   background-color: var(--bg-surface-elevated);
   border-color: var(--color-accent);
@@ -138,6 +143,15 @@
   border-color: var(--color-accent);
   background-color: var(--color-accent-soft);
   color: var(--color-accent);
+}
+
+.header-split-btn.active .split-icon-box {
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
+}
+
+.header-split-btn.active .split-icon-divider {
+  stroke: #ffffff;
 }
 
 /* --------------------------------------------------------------------------

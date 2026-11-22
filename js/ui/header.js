@@ -28,11 +28,11 @@ const BACK_ARROW_ICON_SVG = `
   </svg>
 `;
 
-// Ícono SVG para el botón "Dividir vista" (Dos columnas)
+// Ícono SVG para el botón "Dividir vista" (Cuadrado con bordes redondeados y línea horizontal gruesa en el medio)
 const SPLIT_VIEW_ICON_SVG = `
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-    <line x1="12" y1="3" x2="12" y2="21"></line>
+  <svg class="split-view-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect class="split-icon-box" x="3" y="3" width="18" height="18" rx="4" ry="4"></rect>
+    <line class="split-icon-divider" x1="3" y1="12" x2="21" y2="12" stroke-width="2.5"></line>
   </svg>
 `;
 

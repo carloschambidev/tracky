@@ -5,7 +5,7 @@
  * animado "DÍA COMPLETADO" durante 3 segundos.
  */
 
-import confetti from 'https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/+esm';
+import confetti from '../lib/confetti.js';
 
 // Paleta de tonos dorados/amarillos para el confeti de celebración
 const GOLD_PALETTE = ['#fbbf24', '#f59e0b', '#fde047', '#eab308', '#fef08a'];

@@ -3,7 +3,7 @@
  * Vista de Calendario Mensual utilizando `vanilla-calendar-pro`.
  */
 
-import VanillaCalendar from 'vanilla-calendar-pro';
+import VanillaCalendar from '../lib/vanilla-calendar.js';
 import { getAllTasks, getAllDailyLogs } from '../db/db.js';
 import { getTodayString } from '../logic/dateUtils.js';
 import { shouldTaskAppearOnDate } from '../logic/recurrence.js';

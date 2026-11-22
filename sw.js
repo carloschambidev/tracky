@@ -1,12 +1,12 @@
 /**
  * sw.js - Service Worker principal de Tracky
- * Estrategia: Network-First con respaldo en Caché para archivos propios
- * y Cache-First para librerías CDN, garantizando funcionamiento 100% offline.
+ * Estrategia: Stale-While-Revalidate (respuesta instantánea desde caché + actualización en segundo plano)
+ * con soporte 100% offline y librerías locales.
  */
 
-const CACHE_NAME = 'tracky-cache-v25';
+const CACHE_NAME = 'tracky-cache-v26';
 
-// Lista de recursos estáticos locales (con rutas relativas para GitHub Pages) y CDNs externos
+// Lista de recursos estáticos locales (100% libres de CDNs externos)
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -28,16 +28,16 @@ const STATIC_ASSETS = [
   './js/ui/modal.js',
   './js/ui/calendarView.js',
   './js/ui/confetti.js',
-  'https://cdn.jsdelivr.net/npm/vanilla-calendar-pro@2.9.10/build/vanilla-calendar.min.css',
-  'https://cdn.jsdelivr.net/npm/idb@8/+esm',
-  'https://cdn.jsdelivr.net/npm/vanilla-calendar-pro@2.9.10/+esm',
-  'https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/+esm'
+  './js/lib/idb.js',
+  './js/lib/vanilla-calendar.js',
+  './js/lib/confetti.js',
+  './js/lib/vanilla-calendar.min.css'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[Service Worker] Cacheando archivos estáticos de Tracky (v11)...');
+      console.log(`[Service Worker] Pre-cacheando recursos estáticos (${CACHE_NAME})...`);
       return cache.addAll(STATIC_ASSETS);
     })
   );
@@ -61,32 +61,36 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Filtramos únicamente peticiones HTTP/HTTPS (ignora chrome-extension:// u otros esquemas)
-  if (event.request.url.startsWith('http') && event.request.method === 'GET') {
-    event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (
-            networkResponse &&
-            (networkResponse.status === 200 || networkResponse.type === 'opaque')
-          ) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() => {
-          return caches.match(event.request).then((cachedResponse) => {
-            if (cachedResponse) {
-              return cachedResponse;
-            }
-            if (event.request.mode === 'navigate') {
-              return caches.match('./index.html');
-            }
-          });
-        })
-    );
+  // Filtramos únicamente peticiones GET HTTP/HTTPS (ignora chrome-extension:// u otros esquemas)
+  if (!event.request.url.startsWith('http') || event.request.method !== 'GET') {
+    return;
   }
+
+  event.respondWith(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.match(event.request).then((cachedResponse) => {
+        // En segundo plano buscamos en la red y actualizamos el caché si la respuesta es válida
+        const networkFetch = fetch(event.request)
+          .then((networkResponse) => {
+            if (
+              networkResponse &&
+              (networkResponse.status === 200 || networkResponse.type === 'opaque')
+            ) {
+              cache.put(event.request, networkResponse.clone());
+            }
+            return networkResponse;
+          })
+          .catch(() => {
+            // Si estamos sin conexión y el recurso no estaba en caché
+            if (event.request.mode === 'navigate') {
+              return cache.match('./index.html');
+            }
+            return cachedResponse;
+          });
+
+        // Stale-While-Revalidate: devuelve inmediatamente el caché si existe; si no, espera a la red
+        return cachedResponse || networkFetch;
+      });
+    })
+  );
 });

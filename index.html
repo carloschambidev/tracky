@@ -18,10 +18,10 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg" />
   <link rel="apple-touch-icon" href="./assets/icons/icon.svg" />
 
-  <!-- CDN CSS: Vanilla Calendar Pro (Estilos base del calendario mensual) -->
+  <!-- Librería CSS Local: Vanilla Calendar Pro (Estilos base del calendario mensual) -->
   <link
     rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/vanilla-calendar-pro@2.9.10/build/vanilla-calendar.min.css"
+    href="./js/lib/vanilla-calendar.min.css"
   />
 
   <!-- Hojas de estilo modulares de Tracky -->
@@ -31,21 +31,21 @@
   <link rel="stylesheet" href="./css/components.css" />
   <link rel="stylesheet" href="./css/calendar.css" />
 
-  <!-- Import Map para facilitar importaciones ES Modules desde CDN -->
+  <!-- Import Map local para módulos ES6 (100% Offline, sin CDNs) -->
   <script type="importmap">
     {
       "imports": {
-        "idb": "https://cdn.jsdelivr.net/npm/idb@8/+esm",
-        "vanilla-calendar-pro": "https://cdn.jsdelivr.net/npm/vanilla-calendar-pro@2.9.10/+esm",
-        "canvas-confetti": "https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/+esm"
+        "idb": "./js/lib/idb.js",
+        "vanilla-calendar-pro": "./js/lib/vanilla-calendar.js",
+        "canvas-confetti": "./js/lib/confetti.js"
       }
     }
   </script>
 
-  <!-- Precarga de módulos externos vía CDN (idb, vanilla-calendar-pro, canvas-confetti) -->
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/idb@8/+esm" />
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/vanilla-calendar-pro@2.9.10/+esm" />
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/+esm" />
+  <!-- Precarga de módulos locales (idb, vanilla-calendar, confetti) -->
+  <link rel="modulepreload" href="./js/lib/idb.js" />
+  <link rel="modulepreload" href="./js/lib/vanilla-calendar.js" />
+  <link rel="modulepreload" href="./js/lib/confetti.js" />
 </head>
 <body>
   <!-- Cabecera principal de la aplicación (Navegación, selector de fecha, cambio de tema) -->

@@ -7,7 +7,7 @@
  * 2. `dailyLogs` (keyPath: 'date') -> Almacena el registro de progreso por fecha en formato 'YYYY-MM-DD'.
  */
 
-import { openDB } from 'https://cdn.jsdelivr.net/npm/idb@8/+esm';
+import { openDB } from '../lib/idb.js';
 
 export const DB_NAME = 'tracky-db';
 export const DB_VERSION = 1;
