@@ -54,6 +54,14 @@ const CALENDAR_ITEM_ICON_SVG = `
   </svg>
 `;
 
+// Ícono SVG para el ítem "Preferencias" (Engranaje)
+const SETTINGS_ITEM_ICON_SVG = `
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="3"></circle>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+  </svg>
+`;
+
 // Íconos SVG para el botón de tema (Sol / Luna)
 const SUN_ICON_SVG = `
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -242,7 +250,7 @@ function setupDrawerSwipeGesture() {
  * el texto central con la fecha seleccionada y el estado `.active` de los ítems del Side Drawer.
  *
  * @param {Object} params
- * @param {'daily' | 'calendar'} params.currentView
+ * @param {'daily' | 'calendar' | 'preferences'} params.currentView
  * @param {string} params.currentViewDate - Fecha en formato 'YYYY-MM-DD'.
  */
 export function updateHeaderState({ currentView = 'daily', currentViewDate = getTodayString() } = {}) {
@@ -250,6 +258,7 @@ export function updateHeaderState({ currentView = 'daily', currentViewDate = get
   const dateDisplay = document.getElementById('header-date-display');
   const todayItemBtn = document.getElementById('menu-item-today');
   const calendarItemBtn = document.getElementById('menu-item-calendar');
+  const preferencesItemBtn = document.getElementById('menu-item-preferences');
 
   closeSideDrawer();
 
@@ -278,9 +287,13 @@ export function updateHeaderState({ currentView = 'daily', currentViewDate = get
   if (todayItemBtn && calendarItemBtn) {
     const isTodayViewActive = currentView === 'daily' && currentViewDate === todayStr;
     const isCalendarViewActive = currentView === 'calendar';
+    const isPreferencesViewActive = currentView === 'preferences';
 
     todayItemBtn.classList.toggle('active', isTodayViewActive);
     calendarItemBtn.classList.toggle('active', isCalendarViewActive);
+    if (preferencesItemBtn) {
+      preferencesItemBtn.classList.toggle('active', isPreferencesViewActive);
+    }
   }
 }
 
@@ -310,11 +323,12 @@ export function updateHeaderThemeButton(theme) {
  * y conecta todos los eventos de interacción.
  *
  * @param {Object} options
- * @param {'daily' | 'calendar'} [options.currentView='daily']
+ * @param {'daily' | 'calendar' | 'preferences'} [options.currentView='daily']
  * @param {string} [options.currentViewDate=getTodayString()]
  * @param {boolean} [options.isSplitViewActive=false]
  * @param {Function} options.onSelectToday - Acción al elegir "Día Actual".
  * @param {Function} options.onSelectCalendar - Acción al elegir "Vista por mes".
+ * @param {Function} options.onSelectPreferences - Acción al elegir "Preferencias".
  * @param {Function} options.onBackToCalendar - Acción al pulsar la flecha <-.
  * @param {Function} options.onToggleSplitView - Acción al pulsar "Dividir vista".
  */
@@ -324,6 +338,7 @@ export function renderHeader({
   isSplitViewActive = false,
   onSelectToday,
   onSelectCalendar,
+  onSelectPreferences,
   onBackToCalendar,
   onToggleSplitView
 } = {}) {
@@ -405,6 +420,11 @@ export function renderHeader({
           <span class="drawer-nav-icon">${CALENDAR_ITEM_ICON_SVG}</span>
           <span class="drawer-nav-text">Vista por mes</span>
         </button>
+
+        <button type="button" class="drawer-nav-item" id="menu-item-preferences">
+          <span class="drawer-nav-icon">${SETTINGS_ITEM_ICON_SVG}</span>
+          <span class="drawer-nav-text">Preferencias</span>
+        </button>
       </nav>
     </aside>
   `;
@@ -456,6 +476,17 @@ export function renderHeader({
       closeSideDrawer();
       if (typeof onSelectCalendar === 'function') {
         onSelectCalendar();
+      }
+    });
+  }
+
+  // Opción 3 del Drawer: "Preferencias"
+  const preferencesItemBtn = document.getElementById('menu-item-preferences');
+  if (preferencesItemBtn) {
+    preferencesItemBtn.addEventListener('click', () => {
+      closeSideDrawer();
+      if (typeof onSelectPreferences === 'function') {
+        onSelectPreferences();
       }
     });
   }

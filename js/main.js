@@ -33,8 +33,134 @@ let isSplitViewActive = false;
 let isMobileSplitView = false;
 let globalSwipeInitialized = false;
 
+const NOTIFICATIONS_STORAGE_KEY = 'tracky-notifications-enabled';
+const PERIODIC_SYNC_TAG = 'check-pending-habits';
+const PERIODIC_SYNC_INTERVAL_MS = 3 * 60 * 60 * 1000; // 3 horas
+const NOTIFICATIONS_META_DB = 'tracky-notifications-meta';
+const NOTIFICATIONS_META_STORE = 'settings';
+
 const desktopMediaQuery = window.matchMedia('(min-width: 1024px)');
 const landscapeMediaQuery = window.matchMedia('(max-width: 1023px) and (orientation: landscape)');
+
+/**
+ * Sincroniza un valor de preferencia en la mini-base IndexedDB compartida con el Service Worker
+ * (ya que `localStorage` no existe dentro del contexto del Service Worker).
+ *
+ * @param {string} key
+ * @param {*} value
+ * @returns {Promise<void>}
+ */
+function syncNotificationMetaToSW(key, value) {
+  return new Promise((resolve) => {
+    if (!('indexedDB' in window)) {
+      resolve();
+      return;
+    }
+
+    try {
+      const request = indexedDB.open(NOTIFICATIONS_META_DB, 1);
+
+      request.onupgradeneeded = (event) => {
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains(NOTIFICATIONS_META_STORE)) {
+          db.createObjectStore(NOTIFICATIONS_META_STORE, { keyPath: 'key' });
+        }
+      };
+
+      request.onsuccess = (event) => {
+        const db = event.target.result;
+        try {
+          const tx = db.transaction(NOTIFICATIONS_META_STORE, 'readwrite');
+          tx.objectStore(NOTIFICATIONS_META_STORE).put({ key, value });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => {
+            db.close();
+            resolve();
+          };
+        } catch (err) {
+          db.close();
+          resolve();
+        }
+      };
+
+      request.onerror = () => resolve();
+    } catch (error) {
+      resolve();
+    }
+  });
+}
+
+/**
+ * Obtiene si el usuario tiene activadas las notificaciones diarias en `localStorage`.
+ * Por defecto retorna `true` (encendido) si aún no se guardó una preferencia.
+ *
+ * @returns {boolean}
+ */
+function getStoredNotificationsEnabled() {
+  const stored = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
+  if (stored === null) {
+    return true;
+  }
+  return stored === 'true';
+}
+
+/**
+ * Persiste la elección del usuario en `localStorage` y la replica a IndexedDB para el SW.
+ *
+ * @param {boolean} isEnabled
+ */
+function setStoredNotificationsEnabled(isEnabled) {
+  const normalized = Boolean(isEnabled);
+  localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, String(normalized));
+  syncNotificationMetaToSW('notificationsEnabled', normalized);
+}
+
+/**
+ * Registra el evento de Periodic Background Sync (`check-pending-habits`)
+ * con un intervalo mínimo de 3 horas si el navegador lo soporta y los permisos están concedidos.
+ */
+export async function registerPeriodicSync() {
+  if (!('serviceWorker' in navigator)) return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!getStoredNotificationsEnabled()) return;
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+
+    if ('periodicSync' in registration) {
+      await registration.periodicSync.register(PERIODIC_SYNC_TAG, {
+        minInterval: PERIODIC_SYNC_INTERVAL_MS
+      });
+      console.log(
+        `[Tracky PWA] Periodic Background Sync registrado ('${PERIODIC_SYNC_TAG}', minInterval: 3h).`
+      );
+    } else {
+      console.info('[Tracky PWA] Este navegador no soporta Periodic Background Sync.');
+    }
+  } catch (error) {
+    console.warn('[Tracky PWA] No se pudo registrar Periodic Background Sync:', error);
+  }
+}
+
+/**
+ * Cancela el registro de Periodic Background Sync cuando el usuario apaga las notificaciones.
+ */
+async function unregisterPeriodicSync() {
+  if (!('serviceWorker' in navigator)) return;
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    if ('periodicSync' in registration) {
+      await registration.periodicSync.unregister(PERIODIC_SYNC_TAG);
+      console.log(`[Tracky PWA] Periodic Background Sync cancelado ('${PERIODIC_SYNC_TAG}').`);
+    }
+  } catch (error) {
+    console.warn('[Tracky PWA] No se pudo cancelar Periodic Background Sync:', error);
+  }
+}
 
 export function isSplitViewEnabled() {
   if (desktopMediaQuery.matches) {
@@ -117,7 +243,8 @@ function handleScreenHalfSwipe(startX, startY, endX, endY) {
     return;
   }
 
-  const isCalendarOnScreen = isSplitViewEnabled() || currentView === 'calendar';
+  const isCalendarOnScreen =
+    currentView !== 'preferences' && (isSplitViewEnabled() || currentView === 'calendar');
   if (isCalendarOnScreen) {
     if (deltaX > 0) {
       // Deslizar de izquierda a derecha -> Retrocede un mes
@@ -208,6 +335,12 @@ function syncSplitLayoutClasses() {
   const mainContainer = document.getElementById('app-main');
   if (!mainContainer) return;
 
+  if (currentView === 'preferences') {
+    mainContainer.classList.remove('split-view-active', 'mobile-split-active');
+    updateSplitViewButton(false);
+    return;
+  }
+
   const isDesktop = desktopMediaQuery.matches;
   const isMobileLandscape = landscapeMediaQuery.matches;
 
@@ -220,6 +353,144 @@ function syncSplitLayoutClasses() {
   updateSplitViewButton(isSplitViewEnabled());
 }
 
+/**
+ * Renderiza la vista de "Preferencias" en `#app-main`, gestionando el Toggle Switch
+ * de "Notificaciones diarias", la solicitud de permiso y su persistencia en `localStorage`.
+ *
+ * @param {HTMLElement} mainContainer
+ */
+async function renderPreferencesView(mainContainer) {
+  if (!mainContainer) return;
+
+  const notificationsSupported = 'Notification' in window;
+  const isDenied = notificationsSupported && Notification.permission === 'denied';
+
+  // Estado por defecto: encendido (ON), salvo que el usuario lo haya apagado o denegado el permiso
+  let isEnabled = notificationsSupported ? getStoredNotificationsEnabled() : false;
+  if (isDenied) {
+    isEnabled = false;
+    setStoredNotificationsEnabled(false);
+  }
+
+  const getStatusDescription = (checked) => {
+    if (!notificationsSupported) {
+      return 'Tu navegador no soporta notificaciones del sistema.';
+    }
+    if (Notification.permission === 'denied') {
+      return 'Permiso denegado en el navegador. Habilítalo desde la configuración del sitio.';
+    }
+    if (checked) {
+      return 'Recibirás recordatorios cada 3 horas si tienes hábitos pendientes hoy.';
+    }
+    return 'Las notificaciones diarias están desactivadas.';
+  };
+
+  mainContainer.innerHTML = `
+    <section class="daily-view-header">
+      <h2 class="daily-view-title">Preferencias</h2>
+    </section>
+
+    <section class="preferences-section" aria-label="Configuración de notificaciones">
+      <div class="preferences-card">
+        <div class="preference-item">
+          <div class="preference-info">
+            <label for="toggle-daily-notifications" class="preference-label">
+              Notificaciones diarias
+            </label>
+            <p class="preference-description" id="notifications-status-text">
+              ${getStatusDescription(isEnabled)}
+            </p>
+          </div>
+
+          <label class="toggle-switch" aria-label="Activar o desactivar notificaciones diarias">
+            <input
+              type="checkbox"
+              id="toggle-daily-notifications"
+              ${isEnabled ? 'checked' : ''}
+              ${!notificationsSupported ? 'disabled' : ''}
+            />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+    </section>
+  `;
+
+  const toggleInput = document.getElementById('toggle-daily-notifications');
+  const statusTextEl = document.getElementById('notifications-status-text');
+
+  const updateUIState = (checked) => {
+    if (toggleInput) {
+      toggleInput.checked = checked;
+    }
+    if (statusTextEl) {
+      statusTextEl.textContent = getStatusDescription(checked);
+    }
+  };
+
+  const requestAndHandlePermission = async ({ turnOffIfNotGranted = false } = {}) => {
+    if (!notificationsSupported) {
+      setStoredNotificationsEnabled(false);
+      updateUIState(false);
+      return;
+    }
+
+    try {
+      const permission = await Notification.requestPermission();
+
+      if (permission === 'granted') {
+        setStoredNotificationsEnabled(true);
+        updateUIState(true);
+        await registerPeriodicSync();
+      } else if (permission === 'denied' || turnOffIfNotGranted) {
+        setStoredNotificationsEnabled(false);
+        updateUIState(false);
+        await unregisterPeriodicSync();
+      } else {
+        updateUIState(toggleInput ? toggleInput.checked : false);
+      }
+    } catch (error) {
+      console.warn('[Tracky PWA] Error al solicitar permiso de notificaciones:', error);
+      if (turnOffIfNotGranted) {
+        setStoredNotificationsEnabled(false);
+        updateUIState(false);
+      }
+    }
+  };
+
+  if (toggleInput) {
+    toggleInput.addEventListener('change', async () => {
+      if (toggleInput.checked) {
+        if (!notificationsSupported) {
+          setStoredNotificationsEnabled(false);
+          updateUIState(false);
+          return;
+        }
+
+        if (Notification.permission === 'granted') {
+          setStoredNotificationsEnabled(true);
+          updateUIState(true);
+          await registerPeriodicSync();
+        } else {
+          await requestAndHandlePermission({ turnOffIfNotGranted: true });
+        }
+      } else {
+        setStoredNotificationsEnabled(false);
+        updateUIState(false);
+        await unregisterPeriodicSync();
+      }
+    });
+  }
+
+  // Al entrar a Preferencias: si el permiso aún no ha sido otorgado y el interruptor está activo, solicitarlo
+  if (notificationsSupported && isEnabled && Notification.permission !== 'granted') {
+    await requestAndHandlePermission({ turnOffIfNotGranted: false });
+  } else if (notificationsSupported && isEnabled && Notification.permission === 'granted') {
+    setStoredNotificationsEnabled(true);
+    await registerPeriodicSync();
+  }
+}
+
 export async function toggleSplitView() {
   if (desktopMediaQuery.matches) {
     isSplitViewActive = !isSplitViewActive;
@@ -229,11 +500,16 @@ export async function toggleSplitView() {
     isSplitViewActive = isMobileSplitView;
   }
 
-  await switchView(currentView);
+  const targetView = currentView === 'preferences' ? 'daily' : currentView;
+  await switchView(targetView);
 }
 
 export async function switchView(viewName) {
-  currentView = viewName === 'calendar' ? 'calendar' : 'daily';
+  if (viewName === 'calendar' || viewName === 'preferences') {
+    currentView = viewName;
+  } else {
+    currentView = 'daily';
+  }
 
   const mainContainer = document.getElementById('app-main');
   if (!mainContainer) return;
@@ -245,6 +521,15 @@ export async function switchView(viewName) {
     currentView,
     currentViewDate
   });
+
+  if (currentView === 'preferences') {
+    if (fabButton.parentElement !== document.body) {
+      document.body.appendChild(fabButton);
+    }
+    fabButton.classList.add('hidden');
+    await renderPreferencesView(mainContainer);
+    return;
+  }
 
   if (isSplitViewEnabled()) {
     mainContainer.innerHTML = `
@@ -308,6 +593,9 @@ async function initApp() {
       onSelectCalendar: () => {
         switchView('calendar');
       },
+      onSelectPreferences: () => {
+        switchView('preferences');
+      },
       onBackToCalendar: () => {
         if (isSplitViewEnabled()) {
           setViewDate(getTodayString());
@@ -334,7 +622,7 @@ async function initApp() {
     });
 
     window.addEventListener('tracky:data-changed', () => {
-      if (isSplitViewEnabled()) {
+      if (currentView !== 'preferences' && isSplitViewEnabled()) {
         const calendarPanel = document.getElementById('mobile-calendar-panel');
         renderCalendarView({ preserveHeaderDate: true, targetContainer: calendarPanel });
       }
@@ -342,6 +630,14 @@ async function initApp() {
 
     setupSwipeGestures();
     await registerServiceWorker();
+
+    // Sincronizar preferencia actual con el Service Worker y registrar Periodic Sync si el permiso está concedido
+    const notificationsEnabled = getStoredNotificationsEnabled();
+    await syncNotificationMetaToSW('notificationsEnabled', notificationsEnabled);
+
+    if ('Notification' in window && Notification.permission === 'granted' && notificationsEnabled) {
+      await registerPeriodicSync();
+    }
 
     console.log('Tracky App Iniciada');
   } catch (error) {
