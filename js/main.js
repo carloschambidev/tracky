@@ -12,7 +12,7 @@
  *     - Swipe de derecha a izquierda -> Avanza un mes (changeCalendarMonth(1)).
  */
 
-import { initDB } from './db/db.js';
+import { initDB, getAllTasks, getAllDailyLogs, getAllGoals, importAllData } from './db/db.js';
 import { getTodayString } from './logic/dateUtils.js';
 import { initTheme } from './ui/theme.js';
 import {
@@ -25,6 +25,8 @@ import {
 import { renderTaskList } from './ui/taskList.js';
 import { renderCalendarView, changeCalendarMonth } from './ui/calendarView.js';
 import { openModal } from './ui/modal.js';
+import { renderGoalsView } from './ui/goalsView.js';
+import { openGoalModal } from './ui/goalsModal.js';
 
 let currentView = 'daily';
 let currentViewDate = getTodayString();
@@ -32,12 +34,30 @@ let currentViewDate = getTodayString();
 let isSplitViewActive = false;
 let isMobileSplitView = false;
 let globalSwipeInitialized = false;
+let activeToastTimer = null;
 
 const NOTIFICATIONS_STORAGE_KEY = 'tracky-notifications-enabled';
 const PERIODIC_SYNC_TAG = 'check-pending-habits';
 const PERIODIC_SYNC_INTERVAL_MS = 3 * 60 * 60 * 1000; // 3 horas
 const NOTIFICATIONS_META_DB = 'tracky-notifications-meta';
 const NOTIFICATIONS_META_STORE = 'settings';
+
+// Íconos SVG para Gestión de Datos (Exportar / Importar)
+const DOWNLOAD_ICON_SVG = `
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+    <polyline points="7 10 12 15 17 10"></polyline>
+    <line x1="12" y1="15" x2="12" y2="3"></line>
+  </svg>
+`;
+
+const UPLOAD_ICON_SVG = `
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+    <polyline points="17 8 12 3 7 8"></polyline>
+    <line x1="12" y1="3" x2="12" y2="15"></line>
+  </svg>
+`;
 
 const desktopMediaQuery = window.matchMedia('(min-width: 1024px)');
 const landscapeMediaQuery = window.matchMedia('(max-width: 1023px) and (orientation: landscape)');
@@ -193,7 +213,11 @@ function getOrCreateFabButton() {
     fabButton.setAttribute('title', 'Nuevo hábito');
     fabButton.textContent = '+';
     fabButton.addEventListener('click', () => {
-      openModal(null, currentViewDate);
+      if (currentView === 'goals') {
+        openGoalModal(null);
+      } else {
+        openModal(null, currentViewDate);
+      }
     });
   }
 
@@ -244,7 +268,9 @@ function handleScreenHalfSwipe(startX, startY, endX, endY) {
   }
 
   const isCalendarOnScreen =
-    currentView !== 'preferences' && (isSplitViewEnabled() || currentView === 'calendar');
+    currentView !== 'preferences' &&
+    currentView !== 'goals' &&
+    (isSplitViewEnabled() || currentView === 'calendar');
   if (isCalendarOnScreen) {
     if (deltaX > 0) {
       // Deslizar de izquierda a derecha -> Retrocede un mes
@@ -335,7 +361,7 @@ function syncSplitLayoutClasses() {
   const mainContainer = document.getElementById('app-main');
   if (!mainContainer) return;
 
-  if (currentView === 'preferences') {
+  if (currentView === 'preferences' || currentView === 'goals') {
     mainContainer.classList.remove('split-view-active', 'mobile-split-active');
     updateSplitViewButton(false);
     return;
@@ -354,8 +380,148 @@ function syncSplitLayoutClasses() {
 }
 
 /**
+ * Muestra un mensaje flotante temporal (Toast) en la parte inferior de la pantalla
+ * para confirmar acciones sin bloquear descargas ni la interfaz.
+ *
+ * @param {string} message
+ */
+function showToast(message) {
+  let toast = document.getElementById('tracky-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'tracky-toast';
+    toast.className = 'tracky-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+  }
+
+  toast.textContent = message;
+  toast.classList.remove('visible');
+  void toast.offsetWidth;
+  toast.classList.add('visible');
+
+  if (activeToastTimer) {
+    clearTimeout(activeToastTimer);
+  }
+
+  activeToastTimer = setTimeout(() => {
+    toast.classList.remove('visible');
+  }, 3000);
+}
+
+/**
+ * Exporta todos los registros de `tasks` y `dailyLogs` de IndexedDB
+ * y fuerza la descarga de un archivo JSON `tracky-backup-YYYY-MM-DD.json`.
+ */
+async function handleExportBackup() {
+  try {
+    const [tasks, dailyLogs, goals] = await Promise.all([
+      getAllTasks(),
+      getAllDailyLogs(),
+      getAllGoals()
+    ]);
+
+    const data = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      tasks,
+      dailyLogs,
+      goals
+    };
+
+    const dataStr = JSON.stringify(data, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    console.log('Tamaño del archivo:', blob.size, 'bytes');
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tracky-backup-${getTodayString()}.json`;
+
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+
+    // Fallback: si el entorno no soporta descarga directa por `a.download` (ej. iOS PWA / WebView), abrir el JSON en una pestaña nueva
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    if (!('download' in a) || isIOS) {
+      window.open(url, '_blank');
+    }
+
+    // Liberamos la memoria tras dar margen al navegador para leer el Blob
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 5000);
+
+    showToast('Copia de seguridad exportada con éxito.');
+  } catch (error) {
+    console.error('[Tracky Backup] Error al exportar copia de seguridad:', error);
+    alert('Ocurrió un error al exportar la copia de seguridad.');
+  }
+}
+
+/**
+ * Lee y valida un archivo JSON seleccionado por el usuario mediante `FileReader`,
+ * solicita confirmación destructiva y restaura `tasks` y `dailyLogs` en IndexedDB.
+ *
+ * @param {File} file
+ * @param {HTMLInputElement} fileInput
+ */
+function handleImportBackupFile(file, fileInput) {
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = async (loadEvent) => {
+    try {
+      const rawText = loadEvent.target ? loadEvent.target.result : '';
+      const parsedData = JSON.parse(String(rawText));
+
+      if (
+        !parsedData ||
+        typeof parsedData !== 'object' ||
+        !Array.isArray(parsedData.tasks) ||
+        !Array.isArray(parsedData.dailyLogs)
+      ) {
+        alert('Archivo inválido: el JSON debe contener las propiedades "tasks" y "dailyLogs".');
+        return;
+      }
+
+      const confirmed = confirm(
+        '¡ATENCIÓN! Esto borrará todos tus datos actuales y los reemplazará por los del archivo. ¿Continuar?'
+      );
+
+      if (!confirmed) {
+        return;
+      }
+
+      await importAllData(parsedData);
+      window.location.reload();
+    } catch (error) {
+      console.error('[Tracky Backup] Error al importar copia de seguridad:', error);
+      alert('No se pudo importar el archivo. Verifica que sea una copia de seguridad JSON válida de Tracky.');
+    } finally {
+      if (fileInput) {
+        fileInput.value = '';
+      }
+    }
+  };
+
+  reader.onerror = () => {
+    console.error('[Tracky Backup] Error al leer el archivo:', reader.error);
+    alert('No se pudo leer el archivo seleccionado.');
+    if (fileInput) {
+      fileInput.value = '';
+    }
+  };
+
+  reader.readAsText(file);
+}
+
+/**
  * Renderiza la vista de "Preferencias" en `#app-main`, gestionando el Toggle Switch
- * de "Notificaciones diarias", la solicitud de permiso y su persistencia en `localStorage`.
+ * de "Notificaciones diarias" y el bloque de "Gestión de Datos" (Backup y Restauración).
  *
  * @param {HTMLElement} mainContainer
  */
@@ -414,10 +580,81 @@ async function renderPreferencesView(mainContainer) {
         </div>
       </div>
     </section>
+
+    <section class="preferences-section" aria-label="Gestión de Datos">
+      <div class="preferences-card data-management-card">
+        <div class="data-management-header">
+          <h3 class="preferences-block-title">Gestión de Datos</h3>
+          <p class="preference-description">
+            Guarda una copia de seguridad local de tus hábitos e historial o restaura tus datos desde un archivo JSON.
+          </p>
+        </div>
+
+        <div class="data-management-actions">
+          <button
+            type="button"
+            id="export-data-btn"
+            class="data-action-btn data-action-export"
+          >
+            <span class="data-action-icon">${DOWNLOAD_ICON_SVG}</span>
+            <span class="data-action-label">Exportar copia de seguridad</span>
+          </button>
+
+          <button
+            type="button"
+            id="import-data-btn"
+            class="data-action-btn data-action-import"
+          >
+            <span class="data-action-icon">${UPLOAD_ICON_SVG}</span>
+            <span class="data-action-label">Importar copia de seguridad</span>
+          </button>
+
+          <input
+            type="file"
+            id="import-file-input"
+            accept=".json"
+            style="display: none;"
+          />
+        </div>
+      </div>
+    </section>
   `;
 
   const toggleInput = document.getElementById('toggle-daily-notifications');
   const statusTextEl = document.getElementById('notifications-status-text');
+  const exportBtn = document.getElementById('export-data-btn');
+  const importBtn = document.getElementById('import-data-btn');
+  const importFileInput = document.getElementById('import-file-input');
+
+  if (exportBtn) {
+    exportBtn.addEventListener('click', async () => {
+      exportBtn.disabled = true;
+      try {
+        await handleExportBackup();
+      } finally {
+        exportBtn.disabled = false;
+      }
+    });
+  }
+
+  if (importBtn) {
+    importBtn.addEventListener('click', () => {
+      const fileInput = document.getElementById('import-file-input');
+      if (fileInput) {
+        fileInput.click();
+      }
+    });
+  }
+
+  if (importFileInput) {
+    importFileInput.addEventListener('change', (event) => {
+      const target = event.target;
+      const selectedFile = target && target.files ? target.files[0] : null;
+      if (selectedFile) {
+        handleImportBackupFile(selectedFile, importFileInput);
+      }
+    });
+  }
 
   const updateUIState = (checked) => {
     if (toggleInput) {
@@ -500,12 +737,13 @@ export async function toggleSplitView() {
     isSplitViewActive = isMobileSplitView;
   }
 
-  const targetView = currentView === 'preferences' ? 'daily' : currentView;
+  const targetView =
+    currentView === 'preferences' || currentView === 'goals' ? 'daily' : currentView;
   await switchView(targetView);
 }
 
 export async function switchView(viewName) {
-  if (viewName === 'calendar' || viewName === 'preferences') {
+  if (viewName === 'calendar' || viewName === 'goals' || viewName === 'preferences') {
     currentView = viewName;
   } else {
     currentView = 'daily';
@@ -530,6 +768,20 @@ export async function switchView(viewName) {
     await renderPreferencesView(mainContainer);
     return;
   }
+
+  if (currentView === 'goals') {
+    if (fabButton.parentElement !== document.body) {
+      document.body.appendChild(fabButton);
+    }
+    fabButton.setAttribute('aria-label', 'Crear nueva meta');
+    fabButton.setAttribute('title', 'Nueva meta');
+    fabButton.classList.remove('hidden');
+    await renderGoalsView(mainContainer);
+    return;
+  }
+
+  fabButton.setAttribute('aria-label', 'Crear nuevo hábito');
+  fabButton.setAttribute('title', 'Nuevo hábito');
 
   if (isSplitViewEnabled()) {
     mainContainer.innerHTML = `
@@ -593,6 +845,9 @@ async function initApp() {
       onSelectCalendar: () => {
         switchView('calendar');
       },
+      onSelectGoals: () => {
+        switchView('goals');
+      },
       onSelectPreferences: () => {
         switchView('preferences');
       },
@@ -622,7 +877,7 @@ async function initApp() {
     });
 
     window.addEventListener('tracky:data-changed', () => {
-      if (currentView !== 'preferences' && isSplitViewEnabled()) {
+      if (currentView !== 'preferences' && currentView !== 'goals' && isSplitViewEnabled()) {
         const calendarPanel = document.getElementById('mobile-calendar-panel');
         renderCalendarView({ preserveHeaderDate: true, targetContainer: calendarPanel });
       }

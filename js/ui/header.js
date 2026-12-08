@@ -54,6 +54,15 @@ const CALENDAR_ITEM_ICON_SVG = `
   </svg>
 `;
 
+// Ícono SVG para el ítem "Metas" (Objetivo / Diana)
+const GOALS_ITEM_ICON_SVG = `
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="10"></circle>
+    <circle cx="12" cy="12" r="6"></circle>
+    <circle cx="12" cy="12" r="2"></circle>
+  </svg>
+`;
+
 // Ícono SVG para el ítem "Preferencias" (Engranaje)
 const SETTINGS_ITEM_ICON_SVG = `
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -250,7 +259,7 @@ function setupDrawerSwipeGesture() {
  * el texto central con la fecha seleccionada y el estado `.active` de los ítems del Side Drawer.
  *
  * @param {Object} params
- * @param {'daily' | 'calendar' | 'preferences'} params.currentView
+ * @param {'daily' | 'calendar' | 'goals' | 'preferences'} params.currentView
  * @param {string} params.currentViewDate - Fecha en formato 'YYYY-MM-DD'.
  */
 export function updateHeaderState({ currentView = 'daily', currentViewDate = getTodayString() } = {}) {
@@ -258,6 +267,7 @@ export function updateHeaderState({ currentView = 'daily', currentViewDate = get
   const dateDisplay = document.getElementById('header-date-display');
   const todayItemBtn = document.getElementById('menu-item-today');
   const calendarItemBtn = document.getElementById('menu-item-calendar');
+  const goalsItemBtn = document.getElementById('menu-item-goals');
   const preferencesItemBtn = document.getElementById('menu-item-preferences');
 
   closeSideDrawer();
@@ -287,10 +297,14 @@ export function updateHeaderState({ currentView = 'daily', currentViewDate = get
   if (todayItemBtn && calendarItemBtn) {
     const isTodayViewActive = currentView === 'daily' && currentViewDate === todayStr;
     const isCalendarViewActive = currentView === 'calendar';
+    const isGoalsViewActive = currentView === 'goals';
     const isPreferencesViewActive = currentView === 'preferences';
 
     todayItemBtn.classList.toggle('active', isTodayViewActive);
     calendarItemBtn.classList.toggle('active', isCalendarViewActive);
+    if (goalsItemBtn) {
+      goalsItemBtn.classList.toggle('active', isGoalsViewActive);
+    }
     if (preferencesItemBtn) {
       preferencesItemBtn.classList.toggle('active', isPreferencesViewActive);
     }
@@ -338,6 +352,7 @@ export function renderHeader({
   isSplitViewActive = false,
   onSelectToday,
   onSelectCalendar,
+  onSelectGoals,
   onSelectPreferences,
   onBackToCalendar,
   onToggleSplitView
@@ -421,6 +436,11 @@ export function renderHeader({
           <span class="drawer-nav-text">Vista por mes</span>
         </button>
 
+        <button type="button" class="drawer-nav-item" id="menu-item-goals">
+          <span class="drawer-nav-icon">${GOALS_ITEM_ICON_SVG}</span>
+          <span class="drawer-nav-text">Metas</span>
+        </button>
+
         <button type="button" class="drawer-nav-item" id="menu-item-preferences">
           <span class="drawer-nav-icon">${SETTINGS_ITEM_ICON_SVG}</span>
           <span class="drawer-nav-text">Preferencias</span>
@@ -480,7 +500,18 @@ export function renderHeader({
     });
   }
 
-  // Opción 3 del Drawer: "Preferencias"
+  // Opción 3 del Drawer: "Metas"
+  const goalsItemBtn = document.getElementById('menu-item-goals');
+  if (goalsItemBtn) {
+    goalsItemBtn.addEventListener('click', () => {
+      closeSideDrawer();
+      if (typeof onSelectGoals === 'function') {
+        onSelectGoals();
+      }
+    });
+  }
+
+  // Opción 4 del Drawer: "Preferencias"
   const preferencesItemBtn = document.getElementById('menu-item-preferences');
   if (preferencesItemBtn) {
     preferencesItemBtn.addEventListener('click', () => {

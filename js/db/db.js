@@ -2,19 +2,21 @@
  * js/db/db.js
  * Configuración, inicialización y operaciones CRUD de IndexedDB para Tracky usando `idb`.
  *
- * Estructura de la base de datos (`tracky-db`, versión 1):
+ * Estructura de la base de datos (`tracky-db`, versión 2):
  * 1. `tasks` (keyPath: 'id') -> Almacena las definiciones de hábitos/tareas y sus reglas de recurrencia.
  * 2. `dailyLogs` (keyPath: 'date') -> Almacena el registro de progreso por fecha en formato 'YYYY-MM-DD'.
+ * 3. `goals` (keyPath: 'id') -> Almacena las metas globales a largo plazo (numéricas, checklist o simples).
  */
 
 import { openDB } from '../lib/idb.js';
 
 export const DB_NAME = 'tracky-db';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export const STORES = {
   TASKS: 'tasks',
-  DAILY_LOGS: 'dailyLogs'
+  DAILY_LOGS: 'dailyLogs',
+  GOALS: 'goals'
 };
 
 // Instancia singleton de la promesa de conexión a la base de datos
@@ -48,6 +50,15 @@ export function initDB() {
             keyPath: 'date'
           });
           console.log(`[Tracky DB] Object Store '${STORES.DAILY_LOGS}' creado.`);
+        }
+
+        // 3. Object Store para metas globales (clave primaria: id tipo string)
+        if (!db.objectStoreNames.contains(STORES.GOALS)) {
+          const goalStore = db.createObjectStore(STORES.GOALS, {
+            keyPath: 'id'
+          });
+          goalStore.createIndex('by_createdAt', 'createdAt', { unique: false });
+          console.log(`[Tracky DB] Object Store '${STORES.GOALS}' creado.`);
         }
       },
       blocked() {
@@ -196,6 +207,144 @@ export async function updateTaskStatus(dateString, taskId, isCompleted) {
   return updatedLog;
 }
 
+/* ==========================================================================
+   Operaciones CRUD - Tienda `goals` (Metas Globales)
+   ========================================================================== */
+
+/**
+ * Obtiene todas las metas globales almacenadas en la tienda `goals`.
+ *
+ * @returns {Promise<Array<Object>>} Array con todos los objetos meta.
+ */
+export async function getAllGoals() {
+  const db = await getDB();
+  const goals = await db.getAll(STORES.GOALS);
+  return goals || [];
+}
+
+/**
+ * Guarda una nueva meta global en la tienda `goals`.
+ *
+ * @param {Object} goal - Objeto meta ({ id, title, type, targetValue, currentValue, subTasks, isCompleted, createdAt }).
+ * @returns {Promise<string>} Promesa que resuelve con el `id` de la meta guardada.
+ */
+export async function addGoal(goal) {
+  if (!goal || !goal.id || !goal.title) {
+    throw new Error('La meta debe contener al menos un id y un title válidos.');
+  }
+  const db = await getDB();
+  return db.put(STORES.GOALS, goal);
+}
+
+/**
+ * Actualiza (sobrescribe) una meta existente en la tienda `goals`.
+ *
+ * @param {Object} goal - Objeto meta actualizado.
+ * @returns {Promise<string>} Promesa que resuelve con el `id` de la meta actualizada.
+ */
+export async function updateGoal(goal) {
+  if (!goal || !goal.id || !goal.title) {
+    throw new Error('Para actualizar la meta se requiere un id y un title válidos.');
+  }
+  const db = await getDB();
+  return db.put(STORES.GOALS, goal);
+}
+
+/**
+ * Elimina una meta existente de la tienda `goals` mediante su ID.
+ *
+ * @param {string} goalId - ID único de la meta a eliminar.
+ * @returns {Promise<void>}
+ */
+export async function deleteGoal(goalId) {
+  if (!goalId) {
+    throw new Error('Se requiere un goalId válido para eliminar la meta.');
+  }
+  const db = await getDB();
+  return db.delete(STORES.GOALS, goalId);
+}
+
+/* ==========================================================================
+   Gestión de Datos: Exportación e Importación (Backup y Restauración)
+   ========================================================================== */
+
+/**
+ * Obtiene todos los registros de las tablas `tasks`, `dailyLogs` y `goals` de IndexedDB
+ * y los empaqueta en un objeto estructurado listo para exportar como JSON.
+ *
+ * @returns {Promise<{ version: number, exportedAt: string, tasks: Array<Object>, dailyLogs: Array<Object>, goals: Array<Object> }>}
+ */
+export async function exportAllData() {
+  const [tasks, dailyLogs, goals] = await Promise.all([
+    getAllTasks(),
+    getAllDailyLogs(),
+    getAllGoals()
+  ]);
+
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tasks,
+    dailyLogs,
+    goals
+  };
+}
+
+/**
+ * Reemplaza por completo el contenido de las tablas `tasks`, `dailyLogs` y (si existe) `goals`
+ * con los datos provenientes de un archivo de respaldo validado.
+ *
+ * @param {{ tasks: Array<Object>, dailyLogs: Array<Object>, goals?: Array<Object> }} backupData
+ * @returns {Promise<void>}
+ */
+export async function importAllData(backupData) {
+  if (
+    !backupData ||
+    typeof backupData !== 'object' ||
+    !Array.isArray(backupData.tasks) ||
+    !Array.isArray(backupData.dailyLogs)
+  ) {
+    throw new Error('El archivo de respaldo no tiene una estructura válida (faltan tasks o dailyLogs).');
+  }
+
+  const areTasksValid = backupData.tasks.every(
+    (task) => task && typeof task === 'object' && task.id !== undefined && task.id !== null && String(task.id).trim() !== ''
+  );
+  const areLogsValid = backupData.dailyLogs.every(
+    (log) => log && typeof log === 'object' && typeof log.date === 'string' && log.date.trim() !== ''
+  );
+
+  if (!areTasksValid || !areLogsValid) {
+    throw new Error('Algunos registros del archivo de respaldo están incompletos o dañados.');
+  }
+
+  const db = await getDB();
+
+  // 1. Limpiamos las tablas de IndexedDB antes de restaurar
+  await db.clear(STORES.TASKS);
+  await db.clear(STORES.DAILY_LOGS);
+
+  // 2. Insertamos cada tarea usando db.put en un loop
+  for (const task of backupData.tasks) {
+    await db.put(STORES.TASKS, task);
+  }
+
+  // 3. Insertamos cada registro diario usando db.put en un loop
+  for (const log of backupData.dailyLogs) {
+    await db.put(STORES.DAILY_LOGS, log);
+  }
+
+  // 4. Si el respaldo incluye metas globales, también las restauramos
+  if (Array.isArray(backupData.goals)) {
+    await db.clear(STORES.GOALS);
+    for (const goal of backupData.goals) {
+      if (goal && typeof goal === 'object' && goal.id) {
+        await db.put(STORES.GOALS, goal);
+      }
+    }
+  }
+}
+
 export default {
   initDB,
   getDB,
@@ -206,5 +355,11 @@ export default {
   getDailyLog,
   getAllDailyLogs,
   updateTaskStatus,
+  getAllGoals,
+  addGoal,
+  updateGoal,
+  deleteGoal,
+  exportAllData,
+  importAllData,
   STORES
 };

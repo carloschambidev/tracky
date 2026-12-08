@@ -3,9 +3,10 @@
  * Renderizado y gestión de eventos de la Vista Diaria (lista de hábitos por fecha).
  */
 
-import { getAllTasks, getDailyLog, updateTaskStatus } from '../db/db.js';
+import { getAllTasks, getAllDailyLogs, updateTaskStatus } from '../db/db.js';
 import { getTodayString, formatHeaderDate } from '../logic/dateUtils.js';
 import { shouldTaskAppearOnDate } from '../logic/recurrence.js';
+import { calculateCurrentStreak } from '../logic/streaks.js';
 import { triggerCelebration } from './confetti.js';
 import { openModal } from './modal.js';
 
@@ -21,6 +22,64 @@ function escapeHTML(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
+}
+
+function getStreakBadgeHTML(streak) {
+  if (streak < 2) {
+    return '';
+  }
+  return `<span class="streak-badge" id="daily-streak-badge" title="Racha actual de ${streak} días consecutivos">🔥 ${streak} días</span>`;
+}
+
+/**
+ * Actualiza, crea o elimina el elemento `.streak-badge` en el DOM al lado del
+ * título `<h2>Hábitos de hoy</h2>` según el valor de `streakCount`.
+ *
+ * @param {number} streakCount
+ * @param {Document|HTMLElement} [rootContainer=document]
+ */
+export function updateStreakBadgeUI(streakCount, rootContainer = document) {
+  const container = rootContainer || document;
+  const existingBadge = container.querySelector('.streak-badge');
+
+  if (streakCount >= 2) {
+    if (existingBadge) {
+      existingBadge.textContent = `🔥 ${streakCount} días`;
+      existingBadge.title = `Racha actual de ${streakCount} días consecutivos`;
+      return;
+    }
+
+    const badge = document.createElement('span');
+    badge.className = 'streak-badge';
+    badge.id = 'daily-streak-badge';
+    badge.title = `Racha actual de ${streakCount} días consecutivos`;
+    badge.textContent = `🔥 ${streakCount} días`;
+
+    const titleGroup = container.querySelector('.daily-view-title-group');
+    const titleEl = container.querySelector('.daily-view-title');
+
+    if (titleGroup) {
+      titleGroup.appendChild(badge);
+    } else if (titleEl) {
+      titleEl.insertAdjacentElement('afterend', badge);
+    }
+  } else if (existingBadge) {
+    existingBadge.remove();
+  }
+}
+
+/**
+ * Recalcula la racha actual con `calculateCurrentStreak` y sincroniza el badge en la UI.
+ *
+ * @param {HTMLElement} mainContainer
+ * @param {Array<Object>} allTasks
+ * @param {Map<string, Object>|Object<string, Object>} logsMap
+ * @returns {number} Racha actual calculada.
+ */
+export function updateStreakBadge(mainContainer, allTasks, logsMap) {
+  const streak = calculateCurrentStreak(allTasks, logsMap);
+  updateStreakBadgeUI(streak, mainContainer || document);
+  return streak;
 }
 
 function updateProgressCounter(mainContainer, totalTasksCount) {
@@ -65,16 +124,27 @@ export async function renderTaskList(dateString = getTodayString(), targetContai
     : `Hábitos del ${formattedTargetDate}`;
 
   try {
-    const [allTasks, dailyLog] = await Promise.all([
+    const [allTasks, allDailyLogs] = await Promise.all([
       getAllTasks(),
-      getDailyLog(dateString)
+      getAllDailyLogs()
     ]);
+
+    const allDailyLogsMap = new Map();
+    for (const log of allDailyLogs) {
+      if (log && log.date) {
+        allDailyLogsMap.set(log.date, log.tasksStatus || {});
+      }
+    }
 
     const activeTasks = allTasks.filter((task) =>
       shouldTaskAppearOnDate(task, dateString)
     );
 
-    const tasksStatus = dailyLog.tasksStatus || {};
+    const tasksStatus = allDailyLogsMap.get(dateString) || {};
+    const currentStreak = isToday
+      ? calculateCurrentStreak(allTasks, allDailyLogsMap)
+      : 0;
+    const streakBadgeHTML = isToday ? getStreakBadgeHTML(currentStreak) : '';
 
     if (activeTasks.length === 0) {
       const emptyMessage = isPast
@@ -83,7 +153,10 @@ export async function renderTaskList(dateString = getTodayString(), targetContai
 
       mainContainer.innerHTML = `
         <section class="daily-view-header">
-          <h2 class="daily-view-title">${viewTitleText}</h2>
+          <div class="daily-view-title-group">
+            <h2 class="daily-view-title">${viewTitleText}</h2>
+            ${streakBadgeHTML}
+          </div>
           <span class="daily-view-counter" id="daily-progress-counter">0 tareas</span>
         </section>
         <div class="empty-state">
@@ -144,7 +217,10 @@ export async function renderTaskList(dateString = getTodayString(), targetContai
 
     mainContainer.innerHTML = `
       <section class="daily-view-header">
-        <h2 class="daily-view-title">${viewTitleText}</h2>
+        <div class="daily-view-title-group">
+          <h2 class="daily-view-title">${viewTitleText}</h2>
+          ${streakBadgeHTML}
+        </div>
         <span class="daily-view-counter" id="daily-progress-counter">${completedCount} de ${activeTasks.length} completados</span>
       </section>
       <ul class="task-list" id="daily-task-list" data-date="${dateString}">
@@ -195,8 +271,18 @@ export async function renderTaskList(dateString = getTodayString(), targetContai
 
         const completedAfterClick = updateProgressCounter(mainContainer, activeTasks.length);
 
+        const previousDateStatuses = allDailyLogsMap.get(dateString) || {};
+        const updatedDateStatuses = {
+          ...previousDateStatuses,
+          [taskId]: newStatus
+        };
+        allDailyLogsMap.set(dateString, updatedDateStatuses);
+
+        const updatedStreak = calculateCurrentStreak(allTasks, allDailyLogsMap);
+        updateStreakBadgeUI(updatedStreak, mainContainer);
+
         if (newStatus === true && completedAfterClick === activeTasks.length) {
-          triggerCelebration();
+          triggerCelebration('DÍA COMPLETADO');
         }
 
         try {
@@ -204,6 +290,9 @@ export async function renderTaskList(dateString = getTodayString(), targetContai
           window.dispatchEvent(new CustomEvent('tracky:data-changed'));
         } catch (err) {
           console.error('[Tracky UI] Error al guardar el estado de la tarea:', err);
+          allDailyLogsMap.set(dateString, previousDateStatuses);
+          const revertedStreak = calculateCurrentStreak(allTasks, allDailyLogsMap);
+          updateStreakBadgeUI(revertedStreak, mainContainer);
         }
       });
     }

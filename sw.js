@@ -4,7 +4,7 @@
  * con soporte 100% offline y librerías locales.
  */
 
-const CACHE_NAME = 'tracky-cache-v27';
+const CACHE_NAME = 'tracky-cache-v37';
 
 // Constantes para Periodic Background Sync y notificaciones dinámicas
 const PERIODIC_SYNC_TAG = 'check-pending-habits';
@@ -30,10 +30,13 @@ const STATIC_ASSETS = [
   './js/logic/recurrence.js',
   './js/logic/dateUtils.js',
   './js/logic/dayStatus.js',
+  './js/logic/streaks.js',
   './js/ui/theme.js',
   './js/ui/header.js',
   './js/ui/taskList.js',
   './js/ui/modal.js',
+  './js/ui/goalsView.js',
+  './js/ui/goalsModal.js',
   './js/ui/calendarView.js',
   './js/ui/confetti.js',
   './js/lib/idb.js',

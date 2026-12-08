@@ -1,8 +1,9 @@
 /**
  * js/ui/confetti.js
- * Efecto de gamificación y recompensa visual al completar todos los hábitos del día.
- * Lanza confeti dorado desde ambos laterales de la pantalla y muestra el banner
- * animado "DÍA COMPLETADO" durante 3 segundos.
+ * Efecto de gamificación y recompensa visual al completar todos los hábitos del día
+ * o al alcanzar el 100% de una Meta Global.
+ * Lanza confeti dorado desde ambos laterales de la pantalla y muestra un banner
+ * animado con mensaje dinámico durante 3 segundos.
  */
 
 import confetti from '../lib/confetti.js';
@@ -12,9 +13,11 @@ const GOLD_PALETTE = ['#fbbf24', '#f59e0b', '#fde047', '#eab308', '#fef08a'];
 
 /**
  * Lanza confeti dorado desde los bordes izquierdo (x: 0) y derecho (x: 1)
- * y muestra el mensaje flotante "DÍA COMPLETADO" en el centro de la pantalla.
+ * y muestra un mensaje flotante en el centro de la pantalla.
+ *
+ * @param {string} [message='DÍA COMPLETADO'] - Texto a mostrar en el banner de celebración.
  */
-export function triggerCelebration() {
+export function triggerCelebration(message = 'DÍA COMPLETADO') {
   // 1. Disparo de confeti dorado desde ambos laterales (x: 0 y x: 1)
   if (typeof confetti === 'function') {
     const shootSideConfetti = (particleCount, spread, startVelocity) => {
@@ -46,7 +49,7 @@ export function triggerCelebration() {
     setTimeout(() => shootSideConfetti(35, 75, 45), 220);
   }
 
-  // 2. Creación dinámica del texto "DÍA COMPLETADO" en el DOM
+  // 2. Creación dinámica del banner de celebración en el DOM
   const existingBanner = document.getElementById('tracky-celebration-banner');
   if (existingBanner) {
     existingBanner.remove();
@@ -57,7 +60,7 @@ export function triggerCelebration() {
   celebrationEl.className = 'celebration-banner';
   celebrationEl.setAttribute('role', 'status');
   celebrationEl.setAttribute('aria-live', 'polite');
-  celebrationEl.textContent = 'DÍA COMPLETADO';
+  celebrationEl.textContent = message;
 
   document.body.appendChild(celebrationEl);
 
