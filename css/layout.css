@@ -83,7 +83,7 @@
 
 .header-icon-btn:hover {
   background-color: var(--bg-surface-elevated);
-  color: var(--color-accent);
+  color: var(--text-main);
 }
 
 .header-icon-btn:active {
@@ -93,6 +93,27 @@
 .header-icon-btn svg {
   width: 1.35rem;
   height: 1.35rem;
+}
+
+/* Botón de tema y botón "Dividir vista" unificados en estética minimalista */
+#header-theme-btn {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background-color: transparent;
+  color: var(--text-main);
+}
+
+#header-theme-btn svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+#header-theme-btn:hover {
+  background-color: var(--bg-surface-elevated);
+  border-color: var(--border-strong);
+  color: var(--text-main);
 }
 
 /* Botón "Dividir vista" */
@@ -106,7 +127,7 @@
   padding: 0;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
-  background-color: var(--bg-main);
+  background-color: transparent;
   color: var(--text-main);
   font-size: 0.85rem;
   font-weight: 600;
@@ -127,12 +148,14 @@
 
 .header-split-btn .split-icon-box,
 .header-split-btn .split-icon-divider {
-  transition: fill var(--transition-fast), stroke var(--transition-fast);
+  fill: none;
+  transition: stroke var(--transition-fast);
 }
 
 .header-split-btn:hover {
   background-color: var(--bg-surface-elevated);
-  border-color: var(--color-accent);
+  border-color: var(--border-strong);
+  color: var(--text-main);
 }
 
 .header-split-btn:active {
@@ -140,18 +163,9 @@
 }
 
 .header-split-btn.active {
-  border-color: var(--color-accent);
-  background-color: var(--color-accent-soft);
-  color: var(--color-accent);
-}
-
-.header-split-btn.active .split-icon-box {
-  fill: var(--color-accent);
-  stroke: var(--color-accent);
-}
-
-.header-split-btn.active .split-icon-divider {
-  stroke: #ffffff;
+  background-color: var(--bg-surface-elevated);
+  border-color: var(--border-strong);
+  color: var(--text-main);
 }
 
 /* --------------------------------------------------------------------------
@@ -194,6 +208,7 @@
   font-size: 0.875rem;
   font-weight: 500;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .task-list {
@@ -214,7 +229,7 @@
   height: 3.5rem;
   border-radius: var(--radius-full);
   background-color: var(--color-accent);
-  color: #ffffff;
+  color: var(--text-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -260,7 +275,7 @@
     min-height: 0 !important;
     overflow-y: auto !important;
     position: relative !important;
-    padding: 0.75rem 1rem 4.25rem 1rem !important;
+    padding: 0.75rem 1rem 0.75rem 1rem !important;
     touch-action: pan-y !important;
     overscroll-behavior: contain !important;
   }
@@ -276,16 +291,9 @@
     overscroll-behavior: contain !important;
   }
 
-  /* El botón FAB (+) vive dentro de #mobile-list-panel con position: absolute */
-  #app-main.mobile-split-active #mobile-list-panel .fab-button,
+  /* En Split View móvil vertical, el FAB flotante se reemplaza por .inline-add-task-btn en cabecera */
   #app-main.mobile-split-active .fab-button {
-    position: absolute !important;
-    bottom: 1rem !important;
-    right: 1rem !important;
-    width: 2.85rem !important;
-    height: 2.85rem !important;
-    font-size: 1.55rem !important;
-    z-index: 20 !important;
+    display: none !important;
   }
 }
 

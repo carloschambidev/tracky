@@ -74,7 +74,7 @@
   align-items: center;
   justify-content: flex-start;
   flex-wrap: wrap;
-  gap: 1.1rem;
+  gap: 0.45rem 1rem;
   padding: 0 0.25rem 0.2rem;
   background: transparent;
   border: none;
@@ -95,13 +95,24 @@
   height: 0.9rem;
 }
 
-.calendar-legend .calendar-day-status.status-partial {
+.calendar-legend .calendar-day-status.status-pending svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.calendar-legend .calendar-day-status.status-partial,
+.calendar-legend .calendar-day-status.status-scheduled {
   min-height: 0.9rem;
 }
 
 .calendar-legend .calendar-day-status.status-partial .status-dot {
   width: 0.42rem;
   height: 0.42rem;
+}
+
+.calendar-legend .calendar-day-status.status-scheduled .status-dot {
+  width: 0.34rem;
+  height: 0.34rem;
 }
 
 /* --------------------------------------------------------------------------
@@ -235,14 +246,29 @@
   color: var(--color-error) !important;
 }
 
+/* Celdas vacías suavizadas para que destaquen los días con actividad y el seleccionado */
+.tracky-calendar-day-btn[data-day-status="empty"]:not(.tracky-day-selected):not(.vanilla-calendar-day__btn_today):not(:hover) {
+  background-color: transparent !important;
+}
+
+.tracky-calendar-day-btn[data-day-status="empty"]:not(.tracky-day-selected):not(.vanilla-calendar-day__btn_today) .calendar-day-number {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.vanilla-calendar-days > .vanilla-calendar-day:nth-child(7n) .tracky-calendar-day-btn[data-day-status="empty"]:not(.tracky-day-selected):not(.vanilla-calendar-day__btn_today) .calendar-day-number {
+  color: var(--color-error) !important;
+  opacity: 0.7;
+}
+
 /* Día de hoy (borde sutil de referencia cuando otro día está seleccionado) */
 .vanilla-calendar-day__btn_today {
-  border-color: rgba(99, 102, 241, 0.45) !important;
+  border-color: var(--border-strong) !important;
   background-color: var(--bg-main) !important;
 }
 
 .vanilla-calendar-day__btn_today .calendar-day-number {
-  color: var(--color-accent) !important;
+  color: var(--text-main) !important;
   font-weight: 800;
 }
 
@@ -252,7 +278,7 @@
 .vanilla-calendar-day__btn_selected {
   border-color: var(--color-accent) !important;
   background-color: var(--color-accent-soft) !important;
-  box-shadow: inset 0 0 0 1.5px var(--color-accent) !important;
+  box-shadow: inset 0 0 0 1px var(--color-accent) !important;
 }
 
 .tracky-calendar-day-btn.tracky-day-selected .calendar-day-number,
@@ -275,6 +301,7 @@
   font-weight: 600;
   line-height: 1.1;
   color: var(--text-main);
+  font-variant-numeric: tabular-nums;
 }
 
 .calendar-day-status {
@@ -307,11 +334,33 @@
 
 .calendar-day-status.status-uncompleted {
   color: var(--color-error);
+  opacity: 0.68;
 }
 
 .calendar-day-status.status-uncompleted svg {
   width: 1.15rem;
   height: 1.15rem;
+}
+
+.calendar-day-status.status-pending {
+  color: var(--text-muted);
+}
+
+.calendar-day-status.status-pending svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.calendar-day-status.status-scheduled {
+  min-height: 1.15rem;
+}
+
+.calendar-day-status.status-scheduled .status-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: var(--radius-full);
+  background-color: var(--text-muted);
+  opacity: 0.52;
 }
 
 .calendar-day-status.status-empty {
@@ -385,7 +434,13 @@
     height: 0.85rem !important;
   }
 
+  #app-main.mobile-split-active .calendar-day-status.status-pending svg {
+    width: 0.78rem !important;
+    height: 0.78rem !important;
+  }
+
   #app-main.mobile-split-active .calendar-day-status.status-partial,
+  #app-main.mobile-split-active .calendar-day-status.status-scheduled,
   #app-main.mobile-split-active .calendar-day-status.status-empty {
     min-height: 0.85rem !important;
   }
@@ -393,5 +448,10 @@
   #app-main.mobile-split-active .calendar-day-status.status-partial .status-dot {
     width: 0.4rem !important;
     height: 0.4rem !important;
+  }
+
+  #app-main.mobile-split-active .calendar-day-status.status-scheduled .status-dot {
+    width: 0.32rem !important;
+    height: 0.32rem !important;
   }
 }

@@ -26,6 +26,14 @@ const CHECK_ICON_SVG = `
   </svg>
 `;
 
+const EMPTY_GOALS_ICON_SVG = `
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9"></circle>
+    <circle cx="12" cy="12" r="5"></circle>
+    <circle cx="12" cy="12" r="1.5"></circle>
+  </svg>
+`;
+
 function escapeHTML(text) {
   const div = document.createElement('div');
   div.textContent = String(text ?? '');
@@ -243,7 +251,7 @@ export async function renderGoalsView(targetContainer = null) {
         </section>
 
         <div class="empty-state">
-          <div class="empty-state-icon" aria-hidden="true">🎯</div>
+          <div class="empty-state-icon" aria-hidden="true">${EMPTY_GOALS_ICON_SVG}</div>
           <p class="empty-state-title">Sin metas globales todavía</p>
           <p class="empty-state-text">
             Pulsa el botón <strong>+</strong> para crear un objetivo a largo plazo.

@@ -31,8 +31,18 @@ import { openGoalModal } from './ui/goalsModal.js';
 let currentView = 'daily';
 let currentViewDate = getTodayString();
 
+const MOBILE_SPLIT_STORAGE_KEY = 'tracky-mobile-split-view';
+
+function getInitialMobileSplitView() {
+  const stored = localStorage.getItem(MOBILE_SPLIT_STORAGE_KEY);
+  if (stored === null) {
+    return true;
+  }
+  return stored === 'true';
+}
+
 let isSplitViewActive = false;
-let isMobileSplitView = false;
+let isMobileSplitView = getInitialMobileSplitView();
 let globalSwipeInitialized = false;
 let activeToastTimer = null;
 
@@ -731,10 +741,9 @@ async function renderPreferencesView(mainContainer) {
 export async function toggleSplitView() {
   if (desktopMediaQuery.matches) {
     isSplitViewActive = !isSplitViewActive;
-    isMobileSplitView = isSplitViewActive;
   } else {
     isMobileSplitView = !isMobileSplitView;
-    isSplitViewActive = isMobileSplitView;
+    localStorage.setItem(MOBILE_SPLIT_STORAGE_KEY, String(isMobileSplitView));
   }
 
   const targetView =

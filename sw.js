@@ -4,7 +4,7 @@
  * con soporte 100% offline y librerías locales.
  */
 
-const CACHE_NAME = 'tracky-cache-v38';
+const CACHE_NAME = 'tracky-cache-v40';
 
 // Constantes para Periodic Background Sync y notificaciones dinámicas
 const PERIODIC_SYNC_TAG = 'check-pending-habits';

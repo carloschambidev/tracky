@@ -20,7 +20,7 @@ function applyThemeToDOM(theme) {
   if (metaThemeColor) {
     metaThemeColor.setAttribute(
       'content',
-      normalizedTheme === 'dark' ? '#0f172a' : '#6366f1'
+      normalizedTheme === 'dark' ? '#09090b' : '#fafafa'
     );
   }
 }

@@ -18,6 +18,15 @@ const RECURRENCE_LABELS = {
   yearly: 'Anual'
 };
 
+const EMPTY_HABITS_ICON_SVG = `
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="18" rx="3" ry="3"></rect>
+    <line x1="16" y1="2" x2="16" y2="6"></line>
+    <line x1="8" y1="2" x2="8" y2="6"></line>
+    <line x1="3" y1="10" x2="21" y2="10"></line>
+  </svg>
+`;
+
 function escapeHTML(text) {
   const div = document.createElement('div');
   div.textContent = text;
@@ -145,6 +154,31 @@ export async function renderTaskList(dateString = getTodayString(), targetContai
       ? calculateCurrentStreak(allTasks, allDailyLogsMap)
       : 0;
     const streakBadgeHTML = isToday ? getStreakBadgeHTML(currentStreak) : '';
+    const inlineAddBtnHTML = !isPast
+      ? `
+        <button
+          type="button"
+          class="inline-add-task-btn"
+          data-action="inline-add-task"
+          aria-label="Crear nuevo hábito"
+          title="Nuevo hábito"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      `
+      : '';
+
+    const bindInlineAddButton = () => {
+      const inlineAddBtn = mainContainer.querySelector('[data-action="inline-add-task"]');
+      if (inlineAddBtn) {
+        inlineAddBtn.addEventListener('click', () => {
+          openModal(null, dateString);
+        });
+      }
+    };
 
     if (activeTasks.length === 0) {
       const emptyMessage = isPast
@@ -158,13 +192,16 @@ export async function renderTaskList(dateString = getTodayString(), targetContai
             ${streakBadgeHTML}
           </div>
           <span class="daily-view-counter" id="daily-progress-counter">0 tareas</span>
+          ${inlineAddBtnHTML}
         </section>
         <div class="empty-state">
-          <div class="empty-state-icon" aria-hidden="true">✨</div>
+          <div class="empty-state-icon" aria-hidden="true">${EMPTY_HABITS_ICON_SVG}</div>
           <p class="empty-state-title">Sin hábitos para este día</p>
           <p class="empty-state-text">${emptyMessage}</p>
         </div>
       `;
+
+      bindInlineAddButton();
 
       if (existingFab && mainContainer.id === 'mobile-list-panel') {
         mainContainer.appendChild(existingFab);
@@ -222,11 +259,14 @@ export async function renderTaskList(dateString = getTodayString(), targetContai
           ${streakBadgeHTML}
         </div>
         <span class="daily-view-counter" id="daily-progress-counter">${completedCount} de ${activeTasks.length} completados</span>
+        ${inlineAddBtnHTML}
       </section>
       <ul class="task-list" id="daily-task-list" data-date="${dateString}">
         ${tasksHTML}
       </ul>
     `;
+
+    bindInlineAddButton();
 
     if (existingFab && mainContainer.id === 'mobile-list-panel') {
       mainContainer.appendChild(existingFab);

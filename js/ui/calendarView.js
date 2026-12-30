@@ -50,6 +50,8 @@ function computeYearRange(allTasks, allDailyLogs, currentYear) {
   return { minYear, maxYear };
 }
 
+const SCHEDULED_FUTURE_RECURRENCES = new Set(['none', 'monthly', 'yearly']);
+
 const STATUS_ICONS = {
   completed: `
     <span class="calendar-day-status status-completed" title="Completado" aria-label="Completado">
@@ -64,11 +66,23 @@ const STATUS_ICONS = {
     </span>
   `,
   uncompleted: `
-    <span class="calendar-day-status status-uncompleted" title="No completado" aria-label="No completado">
+    <span class="calendar-day-status status-uncompleted" title="No cumplido" aria-label="No cumplido">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <line x1="18" y1="6" x2="6" y2="18"></line>
         <line x1="6" y1="6" x2="18" y2="18"></line>
       </svg>
+    </span>
+  `,
+  pending: `
+    <span class="calendar-day-status status-pending" title="Pendiente" aria-label="Pendiente">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="7.5"></circle>
+      </svg>
+    </span>
+  `,
+  scheduled: `
+    <span class="calendar-day-status status-scheduled" title="Hábito particular programado" aria-label="Hábito particular programado">
+      <span class="status-dot"></span>
     </span>
   `,
   empty: `
@@ -76,7 +90,7 @@ const STATUS_ICONS = {
   `
 };
 
-function getDayStatusInMemory(dateStr, allTasks, logsMap) {
+function getDayStatusInMemory(dateStr, allTasks, logsMap, todayStr = getTodayString()) {
   const activeTasks = allTasks.filter((task) =>
     shouldTaskAppearOnDate(task, dateStr)
   );
@@ -85,8 +99,21 @@ function getDayStatusInMemory(dateStr, allTasks, logsMap) {
     return 'empty';
   }
 
+  if (dateStr > todayStr) {
+    const hasScheduledTask = activeTasks.some((task) =>
+      SCHEDULED_FUTURE_RECURRENCES.has(task.recurrence || 'none')
+    );
+    return hasScheduledTask ? 'scheduled' : 'empty';
+  }
+
   const taskStatuses = logsMap.get(dateStr) || {};
-  return calculateDayStatus(activeTasks, taskStatuses);
+  const status = calculateDayStatus(activeTasks, taskStatuses);
+
+  if (dateStr === todayStr && status === 'uncompleted') {
+    return 'pending';
+  }
+
+  return status;
 }
 
 /**
@@ -231,8 +258,9 @@ export async function renderCalendarView({ preserveHeaderDate = false, targetCon
     currentMinYear = minYear;
     currentMaxYear = maxYear;
 
+    const todayStr = getTodayString();
+
     if (!preserveHeaderDate) {
-      const todayStr = getTodayString();
       setViewDate(todayStr);
       syncCalendarToDate(todayStr);
     }
@@ -267,7 +295,15 @@ export async function renderCalendarView({ preserveHeaderDate = false, targetCon
           </div>
           <div class="legend-item">
             ${STATUS_ICONS.uncompleted}
+            <span>No cumplido</span>
+          </div>
+          <div class="legend-item">
+            ${STATUS_ICONS.pending}
             <span>Pendiente</span>
+          </div>
+          <div class="legend-item">
+            ${STATUS_ICONS.scheduled}
+            <span>Particulares</span>
           </div>
         </div>
 
@@ -358,7 +394,7 @@ export async function renderCalendarView({ preserveHeaderDate = false, targetCon
             return;
           }
 
-          const status = getDayStatusInMemory(date, allTasks, logsMap);
+          const status = getDayStatusInMemory(date, allTasks, logsMap, todayStr);
           renderDayCellContent(HTMLButtonElement, day, status, date);
         },
 

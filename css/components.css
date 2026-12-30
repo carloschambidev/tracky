@@ -24,28 +24,28 @@
 }
 
 .task-item:hover {
-  border-color: var(--color-accent);
+  border-color: var(--border-strong);
 }
 
-/* Colorimetría por Frecuencia (Color aplicado únicamente al subtítulo .task-meta) */
-.task-item.freq-daily .task-meta {
-  color: var(--freq-daily);
+/* Colorimetría por Frecuencia (punto indicador sutil junto a .task-meta) */
+.task-item.freq-daily .task-meta::before {
+  background-color: var(--freq-daily);
 }
 
-.task-item.freq-weekly .task-meta {
-  color: var(--freq-weekly);
+.task-item.freq-weekly .task-meta::before {
+  background-color: var(--freq-weekly);
 }
 
-.task-item.freq-monthly .task-meta {
-  color: var(--freq-monthly);
+.task-item.freq-monthly .task-meta::before {
+  background-color: var(--freq-monthly);
 }
 
-.task-item.freq-yearly .task-meta {
-  color: var(--freq-yearly);
+.task-item.freq-yearly .task-meta::before {
+  background-color: var(--freq-yearly);
 }
 
-.task-item.freq-none .task-meta {
-  color: var(--freq-none);
+.task-item.freq-none .task-meta::before {
+  background-color: var(--freq-none);
 }
 
 .task-content {
@@ -90,9 +90,21 @@
 }
 
 .task-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--freq-none);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.task-meta::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background-color: var(--freq-none);
+  flex-shrink: 0;
 }
 
 /* --------------------------------------------------------------------------
@@ -147,19 +159,28 @@
    -------------------------------------------------------------------------- */
 .empty-state {
   text-align: center;
-  padding: 3rem 1.5rem;
+  padding: 2.5rem 1.5rem;
   background-color: var(--bg-surface);
-  border: 1px dashed var(--border-color);
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .empty-state-icon {
-  font-size: 2.25rem;
-  margin-bottom: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  opacity: 0.7;
+  margin-bottom: 0.2rem;
+}
+
+.empty-state-icon svg {
+  width: 2rem;
+  height: 2rem;
 }
 
 .empty-state-title {
@@ -180,7 +201,7 @@
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(15, 23, 42, 0.6);
+  background-color: rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   display: flex;
@@ -357,7 +378,7 @@
 
 .btn-primary {
   background-color: var(--color-accent);
-  color: #ffffff;
+  color: var(--text-on-accent);
 }
 
 .btn-primary:hover {
@@ -379,7 +400,7 @@
 .confirm-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(15, 23, 42, 0.65);
+  background-color: rgba(0, 0, 0, 0.65);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   display: flex;
@@ -566,17 +587,66 @@
 }
 
 /* --------------------------------------------------------------------------
-   6. Ajustes de Lista y Scrollbar Personalizado en Vista Dividida Móvil
+   6. Ajustes de Lista, Botón + Inline y Scrollbar en Vista Dividida Móvil
    -------------------------------------------------------------------------- */
-/* Ocultar cabecera de la lista ("Hábitos de hoy" y contador) en modo dividido móvil */
-#app-main.mobile-split-active .daily-view-header {
+/* Botón + inline oculto por defecto (en vista normal/desktop/Metas se usa el FAB) */
+.inline-add-task-btn {
   display: none;
 }
 
-/* Barra de scroll delgada y personalizada con los colores del tema */
+/* Cabecera compacta de la lista en modo dividido móvil */
+#app-main.mobile-split-active .daily-view-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0 0.15rem;
+}
+
+#app-main.mobile-split-active .daily-view-title {
+  font-size: 1rem;
+}
+
+#app-main.mobile-split-active .daily-view-counter {
+  display: none;
+}
+
+#app-main.mobile-split-active .streak-badge {
+  padding: 0.14rem 0.48rem;
+  font-size: 0.7rem;
+}
+
+#app-main.mobile-split-active .inline-add-task-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+  color: var(--text-on-accent);
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+#app-main.mobile-split-active .inline-add-task-btn:hover {
+  background-color: var(--color-accent-hover);
+}
+
+#app-main.mobile-split-active .inline-add-task-btn:active {
+  transform: scale(0.92);
+}
+
+#app-main.mobile-split-active .inline-add-task-btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Barra de scroll delgada y discreta */
 #app-main.mobile-split-active #mobile-list-panel {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-accent) var(--bg-surface);
+  scrollbar-color: var(--border-strong) var(--bg-surface);
 }
 
 #app-main.mobile-split-active #mobile-list-panel::-webkit-scrollbar {
@@ -589,7 +659,7 @@
 }
 
 #app-main.mobile-split-active #mobile-list-panel::-webkit-scrollbar-thumb {
-  background-color: var(--color-accent);
+  background-color: var(--border-strong);
   border-radius: var(--radius-full);
 }
 
@@ -627,8 +697,12 @@
 }
 
 #app-main.mobile-split-active .empty-state-icon {
-  font-size: 1.5rem;
   margin-bottom: 0;
+}
+
+#app-main.mobile-split-active .empty-state-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 #app-main.mobile-split-active .empty-state-title {
@@ -654,7 +728,7 @@
   white-space: nowrap;
   padding: 0.75rem 1.5rem;
   border-radius: var(--radius-full);
-  background-color: rgba(15, 23, 42, 0.85);
+  background-color: rgba(9, 9, 11, 0.88);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   border: 2px solid #fbbf24;
@@ -765,13 +839,9 @@
   display: block;
   width: 100%;
   height: 100%;
-  background-color: #cbd5e1;
+  background-color: var(--border-strong);
   border-radius: var(--radius-full);
   transition: background-color 0.28s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s ease;
-}
-
-[data-theme="dark"] .toggle-slider {
-  background-color: #475569;
 }
 
 .toggle-slider::before {
@@ -783,8 +853,8 @@
   height: 24px;
   border-radius: 50%;
   background-color: #ffffff;
-  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25);
-  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .toggle-switch input:checked + .toggle-slider {
@@ -793,6 +863,7 @@
 
 .toggle-switch input:checked + .toggle-slider::before {
   transform: translateX(22px);
+  background-color: var(--text-on-accent);
 }
 
 .toggle-switch input:focus-visible + .toggle-slider {
@@ -1037,14 +1108,11 @@
   user-select: none;
 }
 
-.goal-type-badge.type-numeric {
-  background-color: rgba(59, 130, 246, 0.14);
-  color: var(--freq-daily);
-}
-
+.goal-type-badge.type-numeric,
 .goal-type-badge.type-checklist {
-  background-color: rgba(139, 92, 246, 0.14);
-  color: var(--freq-weekly);
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
 }
 
 .goal-type-badge.type-simple {
@@ -1131,7 +1199,7 @@
 .goal-progress-fill {
   height: 100%;
   border-radius: var(--radius-full);
-  background: linear-gradient(90deg, var(--freq-daily), var(--color-accent));
+  background: var(--color-accent);
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
 }
 

@@ -5,19 +5,20 @@
    ========================================================================== */
 
 :root {
-  /* --- Colores de Fondo y Superficie (Tema Claro por defecto) --- */
-  --bg-main: #f8fafc;           /* Fondo principal de la aplicación */
+  /* --- Colores de Fondo y Superficie (Tema Claro neutro) --- */
+  --bg-main: #fafafa;           /* Fondo principal de la aplicación */
   --bg-surface: #ffffff;        /* Superficie de tarjetas, modales y cabecera */
-  --bg-surface-elevated: #f1f5f9; /* Superficie secundaria / hover */
+  --bg-surface-elevated: #f4f4f5; /* Superficie secundaria / hover */
 
   /* --- Colores de Texto --- */
-  --text-main: #0f172a;         /* Texto principal de alto contraste */
-  --text-muted: #64748b;        /* Texto secundario o atenuado */
+  --text-main: #09090b;         /* Texto principal de alto contraste */
+  --text-muted: #71717a;        /* Texto secundario o atenuado */
 
-  /* --- Color de Acento (Índigo vibrante) --- */
-  --color-accent: #6366f1;      /* Color primario de interacción */
-  --color-accent-hover: #4f46e5;/* Estado hover/activo del acento */
-  --color-accent-soft: rgba(99, 102, 241, 0.12); /* Fondo suave de acento */
+  /* --- Color de Acento (Monocromático carbón) --- */
+  --color-accent: #18181b;      /* Color primario de interacción */
+  --color-accent-hover: #27272a;/* Estado hover/activo del acento */
+  --color-accent-soft: rgba(24, 24, 27, 0.08); /* Fondo suave de acento */
+  --text-on-accent: #fafafa;    /* Texto/ícono de contraste sobre --color-accent */
 
   /* --- Colores Semánticos de Estado (Hábitos y Calendario) --- */
   --color-success: #10b981;     /* Éxito / Día completado al 100% (Verde) */
@@ -37,10 +38,11 @@
   --freq-none: #d97706;         /* Ámbar/Amarillento para Solo hoy */
 
   /* --- Bordes y Sombras --- */
-  --border-color: #e2e8f0;
-  --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
-  --shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -4px rgba(15, 23, 42, 0.08);
+  --border-color: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.08);
 
   /* --- Tipografía y Medidas Base --- */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
@@ -58,19 +60,20 @@
    Tema Oscuro ([data-theme="dark"])
    ========================================================================== */
 [data-theme="dark"] {
-  /* --- Colores de Fondo y Superficie --- */
-  --bg-main: #0f172a;           /* Fondo principal oscuro (Slate 900) */
-  --bg-surface: #1e293b;        /* Superficie de tarjetas y modales (Slate 800) */
-  --bg-surface-elevated: #334155; /* Superficie secundaria / hover (Slate 700) */
+  /* --- Colores de Fondo y Superficie (Carbón / Grafito) --- */
+  --bg-main: #09090b;           /* Fondo principal oscuro carbón */
+  --bg-surface: #141417;        /* Superficie de tarjetas y modales */
+  --bg-surface-elevated: #1f1f23; /* Superficie secundaria / hover */
 
   /* --- Colores de Texto --- */
-  --text-main: #f8fafc;         /* Texto principal claro */
-  --text-muted: #94a3b8;        /* Texto secundario atenuado */
+  --text-main: #f4f4f5;         /* Texto principal claro */
+  --text-muted: #a1a1aa;        /* Texto secundario atenuado */
 
-  /* --- Color de Acento --- */
-  --color-accent: #818cf8;      /* Índigo más luminoso para mejor contraste en oscuro */
-  --color-accent-hover: #6366f1;
-  --color-accent-soft: rgba(129, 140, 248, 0.16);
+  /* --- Color de Acento (Blanco hueso monocromático) --- */
+  --color-accent: #f4f4f5;      /* Acento claro de alto contraste en oscuro */
+  --color-accent-hover: #ffffff;
+  --color-accent-soft: rgba(244, 244, 245, 0.10);
+  --text-on-accent: #09090b;    /* Texto/ícono oscuro sobre --color-accent */
 
   /* --- Colores Semánticos de Estado --- */
   --color-success: #34d399;     /* Verde esmeralda luminoso */
@@ -90,7 +93,8 @@
   --freq-none: #fbbf24;         /* Ámbar/Amarillo luminoso para Solo hoy */
 
   /* --- Bordes y Sombras --- */
-  --border-color: #334155;
+  --border-color: #27272a;
+  --border-strong: #3f3f46;
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
