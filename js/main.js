@@ -23,7 +23,7 @@ import {
   closeSideDrawer
 } from './ui/header.js';
 import { renderTaskList } from './ui/taskList.js';
-import { renderCalendarView, changeCalendarMonth } from './ui/calendarView.js';
+import { renderCalendarView, changeCalendarMonth, syncCalendarToDate } from './ui/calendarView.js';
 import { openModal } from './ui/modal.js';
 import { renderGoalsView } from './ui/goalsView.js';
 import { openGoalModal } from './ui/goalsModal.js';
@@ -810,6 +810,7 @@ export async function switchView(viewName) {
 
   if (currentView === 'calendar') {
     fabButton.classList.add('hidden');
+    syncCalendarToDate(getTodayString());
     await renderCalendarView({ preserveHeaderDate: false, targetContainer: mainContainer });
   } else {
     await renderTaskList(currentViewDate, mainContainer);
@@ -839,7 +840,9 @@ async function initApp() {
       currentViewDate,
       isSplitViewActive: isSplitViewEnabled(),
       onSelectToday: () => {
-        setViewDate(getTodayString());
+        const todayStr = getTodayString();
+        setViewDate(todayStr);
+        syncCalendarToDate(todayStr);
         switchView('daily');
       },
       onSelectCalendar: () => {
@@ -853,9 +856,11 @@ async function initApp() {
       },
       onBackToCalendar: () => {
         if (isSplitViewEnabled()) {
-          setViewDate(getTodayString());
+          const todayStr = getTodayString();
+          setViewDate(todayStr);
+          syncCalendarToDate(todayStr);
           const listPanel = document.getElementById('mobile-list-panel');
-          renderTaskList(getTodayString(), listPanel);
+          renderTaskList(todayStr, listPanel);
           const calendarPanel = document.getElementById('mobile-calendar-panel');
           renderCalendarView({ preserveHeaderDate: true, targetContainer: calendarPanel });
         } else {

@@ -17,6 +17,38 @@ const MONTH_NAMES = [
 ];
 
 let activeCalendarMonth = new Date().getMonth();
+let activeCalendarYear = new Date().getFullYear();
+let currentMinYear = Math.min(2026, activeCalendarYear);
+let currentMaxYear = Math.max(2035, activeCalendarYear + 10);
+
+function extractYearFromDateString(dateStr) {
+  if (!dateStr) return null;
+  const match = String(dateStr).slice(0, 10).match(/^(\d{4})-\d{2}-\d{2}$/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  return Number.isInteger(year) ? year : null;
+}
+
+function computeYearRange(allTasks, allDailyLogs, currentYear) {
+  const maxYear = Math.max(2035, currentYear + 10);
+  let minYear = Math.min(2026, currentYear);
+
+  for (const task of allTasks) {
+    const taskYear = extractYearFromDateString(task && task.createdAt);
+    if (taskYear !== null && taskYear < minYear) {
+      minYear = taskYear;
+    }
+  }
+
+  for (const log of allDailyLogs) {
+    const logYear = extractYearFromDateString(log && log.date);
+    if (logYear !== null && logYear < minYear) {
+      minYear = logYear;
+    }
+  }
+
+  return { minYear, maxYear };
+}
 
 const STATUS_ICONS = {
   completed: `
@@ -95,7 +127,7 @@ function highlightSelectedDayInDOM(calendarContainer, selectedDateStr) {
   });
 }
 
-function updateCustomMonthTitle(monthIndex, rootContainer = document) {
+function updateCustomCalendarHeader(monthIndex, year, rootContainer = document) {
   const monthTitleEl =
     rootContainer.querySelector('#calendar-custom-month-title') ||
     document.getElementById('calendar-custom-month-title');
@@ -103,21 +135,59 @@ function updateCustomMonthTitle(monthIndex, rootContainer = document) {
   if (monthTitleEl && MONTH_NAMES[monthIndex]) {
     monthTitleEl.textContent = MONTH_NAMES[monthIndex];
   }
+
+  const yearSelectEl =
+    rootContainer.querySelector('#calendar-year-select') ||
+    document.getElementById('calendar-year-select');
+
+  if (yearSelectEl && Number.isInteger(year)) {
+    yearSelectEl.value = String(year);
+  }
+}
+
+/**
+ * Sincroniza el mes y año activos del calendario con una fecha 'YYYY-MM-DD',
+ * acotando el año al rango válido actual.
+ *
+ * @param {string} dateStr - Fecha en formato 'YYYY-MM-DD'.
+ */
+export function syncCalendarToDate(dateStr) {
+  if (!dateStr) return;
+  const match = String(dateStr).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return;
+
+  const parsedYear = Number(match[1]);
+  const parsedMonth = Number(match[2]) - 1;
+  if (!Number.isInteger(parsedYear) || parsedMonth < 0 || parsedMonth > 11) return;
+
+  activeCalendarMonth = parsedMonth;
+  activeCalendarYear = Math.min(currentMaxYear, Math.max(currentMinYear, parsedYear));
 }
 
 /**
  * Cambia el mes activo del calendario (+1 siguiente mes, -1 mes anterior)
- * restringido al año actual (0 = Enero ... 11 = Diciembre) y re-renderiza el calendario.
+ * permitiendo el cruce entre años dentro del rango [currentMinYear, currentMaxYear].
  *
  * @param {number} delta - +1 para mes siguiente, -1 para mes anterior.
  */
 export async function changeCalendarMonth(delta) {
-  const targetMonth = activeCalendarMonth + delta;
-  if (targetMonth < 0 || targetMonth > 11) {
+  let targetMonth = activeCalendarMonth + delta;
+  let targetYear = activeCalendarYear;
+
+  if (targetMonth < 0) {
+    targetMonth = 11;
+    targetYear -= 1;
+  } else if (targetMonth > 11) {
+    targetMonth = 0;
+    targetYear += 1;
+  }
+
+  if (targetYear < currentMinYear || targetYear > currentMaxYear) {
     return;
   }
 
   activeCalendarMonth = targetMonth;
+  activeCalendarYear = targetYear;
   const targetContainer =
     document.getElementById('mobile-calendar-panel') ||
     document.getElementById('app-main');
@@ -157,18 +227,33 @@ export async function renderCalendarView({ preserveHeaderDate = false, targetCon
     }
 
     const currentYear = new Date().getFullYear();
+    const { minYear, maxYear } = computeYearRange(allTasks, allDailyLogs, currentYear);
+    currentMinYear = minYear;
+    currentMaxYear = maxYear;
 
     if (!preserveHeaderDate) {
-      setViewDate(getTodayString());
+      const todayStr = getTodayString();
+      setViewDate(todayStr);
+      syncCalendarToDate(todayStr);
     }
 
+    activeCalendarYear = Math.min(maxYear, Math.max(minYear, activeCalendarYear));
+
     const initialMonthName = MONTH_NAMES[activeCalendarMonth] || MONTH_NAMES[new Date().getMonth()];
+    const yearOptionsHTML = [];
+    for (let y = minYear; y <= maxYear; y++) {
+      yearOptionsHTML.push(
+        `<option value="${y}" ${y === activeCalendarYear ? 'selected' : ''}>Año ${y}</option>`
+      );
+    }
 
     calendarContainer.innerHTML = `
       <section class="calendar-view-section">
         <div class="calendar-custom-header">
           <h2 class="calendar-month-title" id="calendar-custom-month-title">${initialMonthName}</h2>
-          <span class="calendar-year-subtitle">Año ${currentYear}</span>
+          <select id="calendar-year-select" class="calendar-year-select" aria-label="Seleccionar año">
+            ${yearOptionsHTML.join('')}
+          </select>
         </div>
 
         <div class="calendar-legend" aria-label="Leyenda de estados del calendario">
@@ -192,25 +277,40 @@ export async function renderCalendarView({ preserveHeaderDate = false, targetCon
       </section>
     `;
 
+    const yearSelectEl = calendarContainer.querySelector('#calendar-year-select');
+    if (yearSelectEl) {
+      yearSelectEl.addEventListener('change', async (event) => {
+        const nextYear = Number(event.target.value);
+        if (!Number.isInteger(nextYear) || nextYear < currentMinYear || nextYear > currentMaxYear) {
+          return;
+        }
+        activeCalendarYear = nextYear;
+        await renderCalendarView({
+          preserveHeaderDate: true,
+          targetContainer: calendarContainer
+        });
+      });
+    }
+
     const calendarEl = calendarContainer.querySelector('#tracky-calendar');
 
     const calendarOptions = {
       type: 'default',
       date: {
-        min: `${currentYear}-01-01`,
-        max: `${currentYear}-12-31`,
+        min: `${minYear}-01-01`,
+        max: `${maxYear}-12-31`,
         today: new Date()
       },
       settings: {
         lang: 'es',
         iso8601: true,
         range: {
-          min: `${currentYear}-01-01`,
-          max: `${currentYear}-12-31`
+          min: `${minYear}-01-01`,
+          max: `${maxYear}-12-31`
         },
         selected: {
           month: activeCalendarMonth,
-          year: currentYear,
+          year: activeCalendarYear,
           dates: [getViewDate()]
         },
         selection: {
@@ -246,7 +346,8 @@ export async function renderCalendarView({ preserveHeaderDate = false, targetCon
       actions: {
         clickArrow(event, self) {
           activeCalendarMonth = self.selectedMonth;
-          updateCustomMonthTitle(self.selectedMonth, calendarContainer);
+          activeCalendarYear = self.selectedYear;
+          updateCustomCalendarHeader(self.selectedMonth, self.selectedYear, calendarContainer);
         },
 
         getDays(day, date, HTMLElement, HTMLButtonElement) {
@@ -284,7 +385,7 @@ export async function renderCalendarView({ preserveHeaderDate = false, targetCon
 
     const calendar = new VanillaCalendar(calendarEl || '#tracky-calendar', calendarOptions);
     calendar.init();
-    updateCustomMonthTitle(activeCalendarMonth, calendarContainer);
+    updateCustomCalendarHeader(activeCalendarMonth, activeCalendarYear, calendarContainer);
     highlightSelectedDayInDOM(calendarContainer, getViewDate());
   } catch (error) {
     console.error('[Tracky Calendar] Error al renderizar el calendario mensual:', error);

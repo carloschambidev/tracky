@@ -28,10 +28,11 @@ export function getTodayString() {
 
 /**
  * Recibe un objeto Date y retorna un string formateado para la cabecera de la app.
- * Formato exacto: "Dom. 15 Nov." (Día de la semana abreviado con punto, día numérico, mes abreviado con punto).
+ * Si pertenece al año actual: "Dom. 15 Nov.".
+ * Si pertenece a otro año: "Dom. 15 Nov. 2027".
  *
  * @param {Date} date - Objeto Date a formatear.
- * @returns {string} Fecha formateada (ej: "Dom. 15 Nov.").
+ * @returns {string} Fecha formateada.
  */
 export function formatHeaderDate(date) {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
@@ -41,8 +42,13 @@ export function formatHeaderDate(date) {
   const dayName = DAYS_SHORT[date.getDay()];
   const dayNumber = date.getDate();
   const monthName = MONTHS_SHORT[date.getMonth()];
+  const baseFormatted = `${dayName} ${dayNumber} ${monthName}`;
 
-  return `${dayName} ${dayNumber} ${monthName}`;
+  if (date.getFullYear() !== new Date().getFullYear()) {
+    return `${baseFormatted} ${date.getFullYear()}`;
+  }
+
+  return baseFormatted;
 }
 
 /**
